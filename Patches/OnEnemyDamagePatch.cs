@@ -1,0 +1,48 @@
+using System.Collections.Generic;
+using System.Reflection;
+using EFT;
+using EFT.HealthSystem;
+using SPT.Reflection.Patching;
+using SPTLeaderboardV2Client.Models;
+using SPTLeaderboardV2Client.Utils;
+
+namespace SPTLeaderboardV2Client.Patches;
+public class OnEnemyDamagePatch : ModulePatch
+{
+    protected override MethodBase GetTargetMethod()
+    {
+        var targetType = typeof(LocationStatisticsCollectorAbstractClass);
+        return targetType?.GetMethod(
+            "OnEnemyDamage",
+            BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic
+        );
+    }
+
+    [PatchPostfix]
+    static void PostFix(
+        object __instance,
+        DamageInfoStruct damage,
+        EBodyPart bodyPart,
+        string playerProfileId,
+        EPlayerSide playerSide,
+        WildSpawnType role,
+        string groupId,
+        float fullHealth,
+        bool isHeavyDamage,
+        float distance,
+        int hour,
+        List<string> targetEquipment,
+        HealthEffects enemyEffects,
+        List<string> zoneIds)
+    {
+        if (!SettingsModel.Instance.EnableSendData.Value)
+            return;
+        
+        if (!(damage.Weapon is ThrowWeapItemClass))
+        {
+            HitsTracker.Instance.AddHit(distance, bodyPart);
+        }
+        
+        Utils.Logger.LogDebugWarning($"[OnEnemyDamage Postfix] side={playerSide} role={role} body={bodyPart} dist={distance:0.0} heavy={isHeavyDamage}");
+    }
+}

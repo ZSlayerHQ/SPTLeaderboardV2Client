@@ -1,0 +1,42 @@
+using System.Reflection;
+using EFT;
+using SPT.Reflection.Patching;
+using SPTLeaderboardV2Client.Models;
+using SPTLeaderboardV2Client.Utils;
+
+namespace SPTLeaderboardV2Client.Patches;
+internal class OnApplyDamageInfoPatch : ModulePatch
+{
+    protected override MethodBase GetTargetMethod() =>
+        typeof(Player).GetMethod(
+            "ApplyDamageInfo",
+            BindingFlags.Instance | BindingFlags.Public);
+
+    [PatchPrefix]
+    static bool Prefix(DamageInfoStruct damageInfo, EBodyPart bodyPartType, EBodyPartColliderType colliderType)
+    {
+        if (!SettingsModel.Instance.EnableSendData.Value)
+            return true;
+        
+
+        Utils.Logger.LogDebugWarning("[ProcessShot Local] Hit");
+
+        IPlayerOwner player = damageInfo.Player;
+
+        Utils.Logger.LogDebugWarning($"[ProcessShot Local] Nick -> {player?.Nickname}");
+
+        if ((Player)((player != null) ? player.iPlayer : null) != PlayerHelper.Instance.Player)
+        {
+            return true;
+        }
+
+        HitsTracker.Instance.IncreaseHit(bodyPartType);
+#if DEBUG
+        OverlayDebug.Instance.UpdateOverlay();
+#endif
+        Utils.Logger.LogDebugWarning($"[ProcessShot Local] Hit BodyType {bodyPartType.ToString()}");
+        Utils.Logger.LogDebugWarning($"[ProcessShot Local] Hit EBodyPartColliderType {colliderType.ToString()}");
+        
+        return true;
+    }
+}

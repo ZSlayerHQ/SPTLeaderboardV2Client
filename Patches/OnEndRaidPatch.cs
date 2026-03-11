@@ -1,0 +1,39 @@
+using System.Collections.Generic;
+using System.Reflection;
+using Cysharp.Threading.Tasks;
+using EFT;
+using SPT.Reflection.Patching;
+using SPTLeaderboardV2Client.Enums;
+using SPTLeaderboardV2Client.Models;
+using SPTLeaderboardV2Client.Utils;
+
+namespace SPTLeaderboardV2Client.Patches;
+internal class OnEndRaidPatch : ModulePatch
+{
+    protected override MethodBase GetTargetMethod() =>
+        typeof(Class308).GetMethod(
+            "LocalRaidEnded",
+            BindingFlags.Instance | BindingFlags.Public);
+
+    [PatchPrefix]
+    static bool Prefix(LocalRaidSettings settings, RaidEndDescriptorClass results, FlatItemsDataClass[] lostInsuredItems, Dictionary<string, FlatItemsDataClass[]> transferItems, object __instance)
+    {
+        if (!SettingsModel.Instance.EnableSendData.Value)
+            return true;
+
+        LeaderboardPlugin.Instance.StopInRaidHeartbeat();
+        
+        HeartbeatSender.Send(results.result == ExitStatus.Transit ? PlayerState.IN_TRANSIT : PlayerState.RAID_END);
+        
+        Utils.Logger.LogDebugWarning("[State] Player ended raid");
+        return true;
+    }
+
+    [PatchPostfix]
+    static void Postfix(LocalRaidSettings settings, RaidEndDescriptorClass results,
+        FlatItemsDataClass[] lostInsuredItems, Dictionary<string, FlatItemsDataClass[]> transferItems,
+        object __instance)
+    {
+        ProcessProfileModel.Create().ProcessAndSendProfileAsync(settings, results).Forget();
+    }
+}

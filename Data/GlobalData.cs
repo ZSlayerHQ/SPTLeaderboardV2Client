@@ -1,0 +1,83 @@
+using System.Collections.Generic;
+using System.IO;
+using SPTLeaderboardV2Client.Models;
+
+namespace SPTLeaderboardV2Client.Data;
+
+public static class GlobalData
+{
+    public const string Version = "1.0.0";
+    
+#if DEBUG || BETA
+    public const string SubVersion = "71";
+#endif
+    
+    public const string BaseSptVersion = "4.0";
+    
+    public const int HeartbeatCooldownSeconds = 60;
+    
+    // URLs
+    public static string HeartbeatUrl = $"{SettingsModel.Instance.PhpEndpoint.Value}{SettingsModel.Instance.PhpPath.Value}heartbeat/v2.php";
+    public static string ProfileUrl = $"{SettingsModel.Instance.PhpEndpoint.Value}{SettingsModel.Instance.PhpPath.Value}v3/v3.php";
+    public static string IconUrl = $"{SettingsModel.Instance.PhpEndpoint.Value}{SettingsModel.Instance.PhpPath.Value}client/avatar_processor.php";
+    public static string PreRaidUrl = $"{SettingsModel.Instance.PhpEndpoint.Value}{SettingsModel.Instance.PhpPath.Value}client/api_sync.php";
+    public static string ConfigUrl = $"{SettingsModel.Instance.PhpEndpoint.Value}{SettingsModel.Instance.PhpPath.Value}client/get_config.php";
+    
+    // Paths
+    public static string SptRootPath = Path.GetFullPath(Path.Combine(BepInEx.Paths.PluginPath, "..", ".."));
+    public static string PathToken => Path.Combine(BepInEx.Paths.PluginPath, "SPT-Leaderboard-v2", "secret.token");
+    public static string PathMigrationToken => Path.Combine(UserModsPath, "SPT-Leaderboard-v2", "src", "secret.token");
+
+    // Legacy paths for v1 → v2 migration
+    public static string PathLegacyToken => Path.Combine(BepInEx.Paths.PluginPath, "SPT-Leaderboard", "secret.token");
+    public static string PathLegacyMigrationToken => Path.Combine(UserModsPath, "SPT-Leaderboard", "src", "secret.token");
+
+    /// <summary>
+    /// Migrate token from v1 SPT-Leaderboard folder to v2 if it exists and v2 token doesn't.
+    /// </summary>
+    public static void MigrateFromV1()
+    {
+        if (File.Exists(PathToken)) return;
+
+        string sourceToken = null;
+        if (File.Exists(PathLegacyToken))
+            sourceToken = PathLegacyToken;
+        else if (File.Exists(PathLegacyMigrationToken))
+            sourceToken = PathLegacyMigrationToken;
+
+        if (sourceToken == null) return;
+
+        var dir = Path.GetDirectoryName(PathToken);
+        if (!Directory.Exists(dir))
+            Directory.CreateDirectory(dir);
+
+        File.Copy(sourceToken, PathToken);
+    }
+    public static string UserModsPath = Path.GetFullPath(Path.Combine(SptRootPath, "user", "mods")); 
+    public static string LeaderboardIconPath = Path.GetFullPath(Path.Combine(SptRootPath, "BepInEx", "plugins", "SPT-Leaderboard-v2", "SavedIcon.png"));
+    public static string LeaderboardFullImagePath = Path.GetFullPath(Path.Combine(SptRootPath, "BepInEx", "plugins", "SPT-Leaderboard-v2", "SavedFull.png"));
+
+    // Limits equipment capacity
+    public static EquipmentData EquipmentLimits = new()
+    {
+        TacticalVest = 25,
+        Pockets = 6,
+        Backpack = 48,
+        SecuredContainer = 12,
+        Stash = 850
+    };
+    
+    public static readonly Dictionary<string, string> TraderMap = new() {
+        { "6617beeaa9cfa777ca915b7c", "REF" },
+        { "54cb50c76803fa8b248b4571", "PRAPOR" },
+        { "54cb57776803fa99248b456e", "THERAPIST" },
+        { "579dc571d53a0658a154fbec", "FENCE" },
+        { "58330581ace78e27b8b10cee", "SKIER" },
+        { "5935c25fb3acc3127c3d8cd9", "PEACEKEEPER" },
+        { "5a7c2eca46aef81a7ca2145d", "MECHANIC" },
+        { "5ac3b934156ae10c4430e83c", "RAGMAN" },
+        { "638f541a29ffd1183d187f57", "LIGHTKEEPER" },
+        { "656f0f98d80a697f855d34b1", "BTR_DRIVER" },
+        { "5c0647fdd443bc2504c2d371", "JAEGER" }
+    };
+}

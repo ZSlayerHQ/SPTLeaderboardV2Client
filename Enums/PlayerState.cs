@@ -1,0 +1,14 @@
+namespace SPTLeaderboardV2Client.Enums;
+public enum PlayerState
+{
+    ONLINE,
+    IN_MENU,
+    IN_STASH,
+    IN_RAID,
+    RAID_END,
+    IN_HIDEOUT,
+    IN_TRANSIT,
+    IN_MODDING,
+    IN_TRADING,
+    IN_FLEA
+}

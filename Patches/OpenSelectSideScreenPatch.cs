@@ -1,0 +1,69 @@
+using System.Reflection;
+using EFT;
+using EFT.UI.Matchmaker;
+using SPT.Reflection.Patching;
+using SPTLeaderboardV2Client.Data;
+using SPTLeaderboardV2Client.Models;
+using SPTLeaderboardV2Client.Utils;
+
+namespace SPTLeaderboardV2Client.Patches;
+internal class OpenSelectSideScreenPatch : ModulePatch
+{
+    protected override MethodBase GetTargetMethod() =>
+        typeof(MatchMakerSideSelectionScreen).GetMethod(
+            "Show",
+            BindingFlags.Instance | BindingFlags.Public,
+            null,
+            [typeof(MatchMakerSideSelectionScreen.GClass3919)],
+            null
+        );
+
+    [PatchPrefix]
+    static bool Prefix()
+    {
+        Utils.Logger.LogDebugWarning("Player opened select side screen");
+        if (!SettingsModel.Instance.EnableSendData.Value)
+            return true;
+
+        if (!SettingsModel.Instance.ModCasualMode.Value)
+        {
+            PlayerHelper.GetLimitViolations(PlayerHelper.GetEquipmentData());
+        }
+
+        // If it has not yet been 10 minutes since the last call - we do nothing
+        if (!LeaderboardPlugin.Instance.canPreRaidCheck)
+        {
+            return true;
+        }
+
+        var modsPlayer = DataUtils.GetModsList();
+        
+        var session = PlayerHelper.GetSession();
+        
+        var pmcData = session.GetProfileBySide(ESideType.Pmc);
+        
+        var currentEnergy = pmcData.Health.Energy.Current;
+        var currentHydration = pmcData.Health.Hydration.Current;
+        var maxEnergy = pmcData.Health.Energy.Maximum;
+        var maxHydration = pmcData.Health.Hydration.Maximum;
+        var currentEquipment = PlayerHelper.GetAllEquipmentItems(ESideType.Pmc);
+        
+        var preRaidData = new PreRaidData
+        {
+            ProfileId = PlayerHelper.GetProfile().ProfileId,
+            VersionMod = GlobalData.Version,
+            IsCasual = SettingsModel.Instance.ModCasualMode.Value,
+            Mods = modsPlayer,
+            Hash = EncryptionModel.Instance.GetHashMod(),
+            MaxHydration = maxHydration,
+            MaxEnergy = maxEnergy,
+            Hydration = currentHydration,
+            Energy = currentEnergy,
+            EquipmentItems = currentEquipment
+        };
+        
+        LeaderboardPlugin.SendPreRaidData(preRaidData);
+        LeaderboardPlugin.Instance.StartPreRaidCheckTimer();
+        return true;
+    }
+}

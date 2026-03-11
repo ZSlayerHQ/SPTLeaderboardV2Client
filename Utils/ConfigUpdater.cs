@@ -1,0 +1,45 @@
+using System;
+using Newtonsoft.Json;
+using SPTLeaderboardV2Client.Data;
+using SPTLeaderboardV2Client.Models;
+
+namespace SPTLeaderboardV2Client.Utils;
+public static class ConfigUpdater
+{
+    public static void UpdateEquipmentLimits()
+    {
+        try
+        {
+            EquipmentData newConfig;
+            var request = NetworkApiRequestModel.CreateGet(GlobalData.ConfigUrl);
+            request.OnSuccess = (response, code) =>
+            {
+                newConfig = JsonConvert.DeserializeObject<EquipmentData>(response);
+            
+                if (newConfig != null)
+                {
+                    Logger.LogInfo($"Request GET OnSuccess {response}");
+                
+                    if(newConfig.TacticalVest <= 0 || newConfig.Pockets <= 0 || newConfig.Backpack <= 0 || newConfig.SecuredContainer <= 0 || newConfig.Stash <= 0 )
+                        return;
+                
+                    GlobalData.EquipmentLimits = new EquipmentData
+                    {
+                        TacticalVest = newConfig.TacticalVest,
+                        Pockets = newConfig.Pockets,
+                        Backpack = newConfig.Backpack,
+                        SecuredContainer = newConfig.SecuredContainer,
+                        Stash = newConfig.Stash
+                    };
+                
+                    LeaderboardPlugin.Instance.configUpdated = true;
+                }
+            };
+            request.Send();
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError($"Error update config: {ex.Message}");
+        }
+    }
+}
